@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>lull: where an agent session's time went</title>
+    <meta
+      name="description"
+      content="lull reads a Claude Code or Codex session transcript on your machine and reports where its wall-clock time went: model work, tool runs, waiting on you, hand-approved calls and time away. It runs locally and sends nothing anywhere."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="lull: where an agent session's time went" />
+    <meta
+      property="og:description"
+      content="A local CLI that splits an agent session's wall-clock time into five buckets and lists repeated commands and the longest idle gaps."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234c4fb8'/%3E%3Cpath d='M19.5 8.5a8 8 0 1 0 4 12.6 6.4 6.4 0 0 1-4-12.6z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <style>
+      /* Fonts are served from this folder. The page asks no other host for anything. */
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/be-vietnam-pro-latin-400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/be-vietnam-pro-latin-500.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/be-vietnam-pro-latin-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/be-vietnam-pro-latin-700.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/be-vietnam-pro-latin-800.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/be-vietnam-pro-vietnamese-400.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/be-vietnam-pro-vietnamese-500.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/be-vietnam-pro-vietnamese-600.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/be-vietnam-pro-vietnamese-700.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+      @font-face { font-family: 'Be Vietnam Pro'; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/be-vietnam-pro-vietnamese-800.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+      /* lull prints Vietnamese, so the mono font needs its Vietnamese letters too; otherwise the
+         columns of the output would drift where a fallback font fills in. Both faces declare the
+         same weight range, or Chrome keeps them apart and never loads the second one. */
+      @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 600; font-display: swap; src: url(fonts/jetbrains-mono-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 600; font-display: swap; src: url(fonts/jetbrains-mono-vietnamese.woff2) format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+
+      /* The look of the other vannt-dev pages (palette, type, cards) with a hero like junto's.
+         lull's accent is a dusk indigo, darkened on a light background so text on it stays readable. */
+      :root {
+        --bg: #f7f8fc;
+        --fg: #0f172a;
+        --muted: #55607a;
+        --line: #dde2ee;
+        --accent: #4c4fb8;
+        --accent-2: #8a5cc4;
+        --accent-soft: #ebebfa;
+        --accent-fg: #ffffff;
+        --card: #ffffff;
+        --surface-2: #eef1f8;
+        --code-bg: #121530;
+        --code-fg: #e2e5f5;
+        --b-model: #4c4fb8;
+        --b-tool: #00897b;
+        --b-wait: #c07f10;
+        --b-appr: #b4476a;
+        --b-away: #9aa2b6;
+        --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: #0b1020;
+          --fg: #e7ecf6;
+          --muted: #9aa6c2;
+          --line: #26324d;
+          --accent: #a5a8f5;
+          --accent-2: #c9a7eb;
+          --accent-soft: #1d1f45;
+          --accent-fg: #0b1020;
+          --card: #121a2e;
+          --surface-2: #18223a;
+          --code-bg: #070a18;
+          --code-fg: #dbe0f5;
+          --b-model: #7f84e6;
+          --b-tool: #1fa89b;
+          --b-wait: #c98a22;
+          --b-appr: #cf5f86;
+          --b-away: #4a5573;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+      }
+      :root[data-theme='dark'] {
+        --bg: #0b1020;
+        --fg: #e7ecf6;
+        --muted: #9aa6c2;
+        --line: #26324d;
+        --accent: #a5a8f5;
+        --accent-2: #c9a7eb;
+        --accent-soft: #1d1f45;
+        --accent-fg: #0b1020;
+        --card: #121a2e;
+        --surface-2: #18223a;
+        --code-bg: #070a18;
+        --code-fg: #dbe0f5;
+        --b-model: #7f84e6;
+        --b-tool: #1fa89b;
+        --b-wait: #c98a22;
+        --b-appr: #cf5f86;
+        --b-away: #4a5573;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.65 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: var(--accent); }
+      /* Mono shows real commands and output here, so no ligatures (-- and ./ stay as typed). */
+      pre,
+      code {
+        font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-variant-ligatures: none; font-feature-settings: 'calt' 0, 'liga' 0;
+      }
+      code { font-size: 0.92em; }
+      p code, li code, td code, dd code, figcaption code { overflow-wrap: break-word; }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+      .topbar {
+        position: sticky; top: 0; z-index: 10;
+        backdrop-filter: saturate(160%) blur(10px);
+        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar .wrap { display: flex; align-items: center; gap: 16px; min-height: 60px; flex-wrap: wrap; }
+      .topbar .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--fg); text-decoration: none; }
+      .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; flex: none; }
+      .navlinks { display: flex; align-items: center; gap: 18px; margin-left: auto; font-size: 14px; font-weight: 500; }
+      .navlinks a { color: var(--muted); text-decoration: none; }
+      .navlinks a:hover { color: var(--fg); }
+      .lang-select { font: 600 13px inherit; font-family: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+      @media (max-width: 820px) { .navlinks a.sec { display: none; } }
+      header.hero {
+        display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 48px; align-items: center; padding: 72px 0 56px;
+      }
+      @media (max-width: 860px) { header.hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 44px; } }
+      .eyebrow {
+        display: inline-flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 6px 12px;
+        font: 600 11.5px/1.2 'JetBrains Mono', ui-monospace, Consolas, monospace; letter-spacing: 0.12em; text-transform: uppercase;
+        color: var(--accent); background: var(--accent-soft);
+        border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: 999px;
+      }
+      html[lang='vi'] .eyebrow { font-family: 'Be Vietnam Pro', system-ui, sans-serif; letter-spacing: 0.08em; }
+      .pulse {
+        width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+        animation: pulse 2.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 6%, transparent); }
+      }
+      @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+      h1 { font-size: clamp(34px, 5.4vw, 56px); line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; margin: 0 0 18px; }
+      html[lang='vi'] h1 { line-height: 1.2; letter-spacing: -0.02em; }
+      h1 .grad {
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 8px; }
+      h3 { font-size: 17px; margin: 0 0 6px; }
+      .lead { font-size: clamp(17px, 2vw, 19px); color: var(--muted); max-width: 640px; margin: 0 0 24px; }
+      .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+      .btn {
+        display: inline-block; padding: 12px 20px; border-radius: 10px; border: 1px solid var(--line);
+        background: var(--card); color: var(--fg); text-decoration: none; font-weight: 600;
+      }
+      .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+      .btn:hover { border-color: var(--accent); }
+      .trust { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 22px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
+      .trust li::before { content: '·'; margin-right: 8px; color: var(--accent); font-weight: 800; }
+      .hero-term { position: relative; margin: 0; min-width: 0; }
+      .hero-term::before {
+        content: ''; position: absolute; inset: 12% -4% 6% 8%; z-index: 0;
+        background: color-mix(in srgb, var(--accent) 30%, transparent); filter: blur(52px); opacity: 0.55;
+      }
+      .term {
+        position: relative; z-index: 1; overflow: hidden; transform: rotate(1deg);
+        background: var(--code-bg); color: var(--code-fg); border-radius: 14px;
+        border: 1px solid color-mix(in srgb, var(--code-fg) 14%, transparent);
+        box-shadow: 0 28px 60px rgba(15, 23, 42, 0.25);
+      }
+      .term-bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid color-mix(in srgb, var(--code-fg) 12%, transparent); }
+      .term-bar span { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--code-fg) 28%, transparent); }
+      .term-bar code { margin-left: auto; font-size: 12px; color: color-mix(in srgb, var(--code-fg) 60%, transparent); }
+      .term pre {
+        margin: 0; padding: 18px 20px 22px; font-size: 12.5px; line-height: 1.6;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+      .term .p { color: color-mix(in srgb, var(--accent) 45%, #ffffff); }
+      .term .h { color: color-mix(in srgb, var(--accent) 30%, #ffffff); font-weight: 600; }
+      .term .dim { color: color-mix(in srgb, var(--code-fg) 62%, transparent); }
+      @media (max-width: 860px) { .term { transform: none; } }
+      @media (max-width: 480px) { .term pre { font-size: 11px; padding: 16px 14px 18px; } }
+      .hero-term figcaption, figure.example figcaption { position: relative; z-index: 1; margin: 16px 2px 0; color: var(--muted); font-size: 13.5px; }
+      section { padding: 40px 0; border-top: 1px solid var(--line); }
+      .sub { color: var(--muted); margin: 0 0 22px; max-width: 760px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+      .grid.five { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
+      .card p { margin: 0; color: var(--muted); font-size: 15px; }
+      .card .label { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+      .card .label code { color: var(--fg); }
+      .sw { width: 12px; height: 12px; flex: none; border-radius: 3px; }
+      .sw.model { background: var(--b-model); }
+      .sw.tool { background: var(--b-tool); }
+      .sw.wait { background: var(--b-wait); }
+      .sw.appr { background: var(--b-appr); }
+      .sw.away, .seg.away {
+        background: repeating-linear-gradient(135deg, var(--b-away) 0 3px, color-mix(in srgb, var(--b-away) 55%, var(--card)) 3px 6px);
+      }
+      .note { color: var(--muted); font-size: 14px; margin: 22px 0 0; max-width: 760px; }
+      .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      @media (max-width: 720px) { .two { grid-template-columns: minmax(0, 1fr); } }
+      .card ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 15px; }
+      .card li { margin: 5px 0; }
+      /* the example: a stacked bar of the five buckets, from the numbers lull printed */
+      .example-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 28px; align-items: start; }
+      @media (max-width: 860px) { .example-grid { grid-template-columns: minmax(0, 1fr); } }
+      figure.example { margin: 0; min-width: 0; }
+      figure.example .term { transform: none; box-shadow: var(--shadow); }
+      .bar-card h3 { margin-bottom: 14px; }
+      .bar { display: flex; gap: 2px; height: 28px; border-radius: 6px; overflow: hidden; background: var(--card); }
+      .seg { min-width: 0; height: 100%; }
+      .seg.model { flex: 12; background: var(--b-model); }
+      .seg.tool { flex: 6; background: var(--b-tool); }
+      .seg.wait { flex: 10; background: var(--b-wait); }
+      .seg.away { flex: 72; }
+      .legend { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+      .legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+      .legend .name { color: var(--fg); }
+      .legend .name code { color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+      .legend .t, .legend .pc { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+      .legend .pc { min-width: 3.2em; color: var(--fg); font-weight: 600; }
+      .math { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+      /* diagram 1: how lull works, a flow inside "your machine" */
+      .machine { border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 18px; padding: 34px 18px 18px; position: relative; background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+      .machine-tag { position: absolute; top: -12px; left: 18px; background: var(--bg); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; color: var(--accent); font-weight: 600; }
+      .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 30px; }
+      .flow .card { position: relative; padding: 16px; }
+      .flow .card h3 { font-size: 16px; margin: 0 0 6px; }
+      .flow .card p { font-size: 14px; }
+      .flow code { white-space: nowrap; }
+      .flow .num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: 12.5px; font-weight: 700; margin-bottom: 10px; }
+      .flow .card:not(:last-child)::after { content: "→"; position: absolute; right: -24px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 700; font-size: 18px; }
+      @media (max-width: 980px) {
+        .flow { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+        .flow .card:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -24px; transform: translateX(-50%); }
+      }
+      .prio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 20px 0 0; font-size: 14px; color: var(--muted); }
+      .prio .chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+      .prio .gt { color: var(--muted); }
+      /* diagram 2: one timeline, five buckets */
+      .tl { margin: 26px 0 0; padding: 20px; }
+      .tl h3 { margin: 0 0 4px; }
+      .tl .sub2 { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; }
+      .tl-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 14px; align-items: center; margin: 0 0 12px; }
+      .tl-row .rl { font-size: 13.5px; color: var(--muted); }
+      @media (max-width: 640px) { .tl-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+      .track { position: relative; height: 30px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+      .track .sp { position: absolute; top: 0; bottom: 0; }
+      .track .sp.model { background: var(--b-model); }
+      .track .sp.tool { background: var(--b-tool); }
+      .track .sp.wait { background: var(--b-wait); }
+      .track .sp.appr { background: var(--b-appr); }
+      .track .sp.away { background: repeating-linear-gradient(135deg, var(--b-away) 0 3px, color-mix(in srgb, var(--b-away) 55%, var(--card)) 3px 6px); }
+      .track .sp.gap { border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 4px; background: transparent; }
+      .track .pm { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--fg); z-index: 1; }
+      .axis { position: relative; height: 18px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+      .axis span:first-child { transform: none; }
+      .axis span:last-child { transform: translateX(-100%); }
+      .tl-keys { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; font-size: 14.5px; color: var(--muted); }
+      .tl-keys li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+      .tl-keys .pmk { width: 3px; height: 12px; background: var(--fg); justify-self: center; }
+      .tl-keys .gk { width: 12px; height: 12px; border: 1.5px dashed var(--muted); border-radius: 3px; }
+      /* install */
+      .pending {
+        margin: 0 0 18px; padding: 10px 14px; max-width: 760px;
+        border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 10px;
+        background: var(--accent-soft); color: var(--fg); font-size: 14.5px;
+      }
+      .pending[hidden] { display: none; }
+      .usage { margin: 22px 0 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 16px 18px; font-size: 13.5px; overflow-x: auto; }
+      .flags { display: grid; gap: 0; margin: 16px 0 0; max-width: 760px; }
+      .flags div { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+      .flags div:last-child { border-bottom: 0; }
+      .flags dt code { color: var(--fg); }
+      .flags dd { margin: 0; color: var(--muted); font-size: 15px; }
+      @media (max-width: 560px) { .flags div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+      footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+      footer a { color: var(--fg); }
+      .nb { white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <nav class="topbar" aria-label="Main">
+      <div class="wrap">
+        <a class="brand" href="#top">
+          <span class="logo" aria-hidden="true"
+            ><svg width="18" height="18" viewBox="0 0 32 32"><path d="M19.5 6.5a10 10 0 1 0 5 15.8 8 8 0 0 1-5-15.8z" fill="#fff" /></svg
+          ></span>
+          lull
+        </a>
+        <div class="navlinks">
+          <a class="sec" href="#how" data-i18n="nav.how">How it works</a>
+          <a class="sec" href="#buckets" data-i18n="nav.buckets">Where the time goes</a>
+          <a class="sec" href="#limits" data-i18n="nav.limits">Limits</a>
+          <a class="sec" href="#example" data-i18n="nav.example">Example</a>
+          <a class="sec" href="#install" data-i18n="nav.install">Install</a>
+          <a href="https://vannt-dev.github.io/">vannt-dev</a>
+          <select id="lang" class="lang-select" aria-label="Language">
+            <option value="en">English</option>
+            <option value="vi">Tiếng Việt</option>
+          </select>
+        </div>
+      </div>
+    </nav>
+    <div class="wrap" id="top">
+      <header class="hero">
+        <div>
+          <p class="eyebrow"><span class="pulse" aria-hidden="true"></span><span data-i18n="hero.eyebrow">Time report for agent sessions</span></p>
+          <h1 data-i18n="hero.h1">See where an agent session's <span class="grad">time went</span>.</h1>
+          <p class="lead" data-i18n="hero.lead">
+            lull reads a Claude Code or Codex session transcript on your machine and splits its wall-clock time into model work, tool
+            runs, waiting on you, hand-approved calls and time away. It also lists repeated commands and the longest idle gaps.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="#install" data-i18n="cta.install">Download</a>
+            <a class="btn" href="#example" data-i18n="cta.example">See an example</a>
+          </div>
+          <ul class="trust">
+            <li data-i18n="hero.t1">Runs locally, no network calls</li>
+            <li data-i18n="hero.t2">Claude Code and Codex</li>
+            <li data-i18n="hero.t3">One binary for Windows, macOS, Linux</li>
+          </ul>
+        </div>
+        <figure class="hero-term">
+          <div class="term">
+            <div class="term-bar"><span></span><span></span><span></span><code>lull</code></div>
+            <pre><span class="p">$</span> lull --session &lt;path&gt;
+<span class="h">phiên 015495b4  (claude-code)  tổng 59m45s</span>
+
+<span class="dim">nhóm           thời gian  tỷ lệ</span>
+mô hình        33m41s     56%
+chạy tool      5m29s      9%
+chờ người      20m36s     34%
+duyệt tay      0s         0%
+away (rời đi)  0s         0%
+
+<span class="h">lệnh lặp:</span>
+  5×  mcp__claude-artifacts__read_artifact
+  2×  calmrun --wait-timeout 110 -- go test …
+
+<span class="h">quãng trống dài nhất:</span>
+  3m12s  chờ-người
+  2m32s  agent tự chạy
+  1m50s  agent tự chạy
+  1m20s  chờ-người
+  54s  chờ-người
+
+lệnh bị từ chối: 1 (thử lại 0)</pre>
+          </div>
+          <figcaption data-i18n="hero.cap">
+            Real output from a Claude Code session of just under an hour. The session id is cut to 8 characters and the long command is trimmed. The
+            labels are Vietnamese because lull prints Vietnamese.
+          </figcaption>
+        </figure>
+      </header>
+
+      <section id="how">
+        <h2 data-i18n="w.h2">How it works</h2>
+        <p class="sub" data-i18n="w.sub">
+          lull reads one transcript, turns it into a single timeline and counts that timeline. Every step runs on your machine.
+        </p>
+        <div class="machine">
+          <span class="machine-tag" data-i18n="w.tag">Your machine: nothing leaves it</span>
+          <ol class="flow">
+            <li class="card">
+              <span class="num">1</span>
+              <h3 data-i18n="w.1.h">Transcript</h3>
+              <p data-i18n="w.1">The session file the agent already wrote: Claude Code <code>.jsonl</code> or Codex <code>.jsonl.zst</code>.</p>
+            </li>
+            <li class="card">
+              <span class="num">2</span>
+              <h3 data-i18n="w.2.h">Read</h3>
+              <p data-i18n="w.2">Model replies, tool calls, prompts and denials become timed spans. Subagent work is set aside.</p>
+            </li>
+            <li class="card">
+              <span class="num">3</span>
+              <h3 data-i18n="w.3.h">One timeline</h3>
+              <p data-i18n="w.3">Each second of the main session gets one label. Where spans overlap, the stronger kind wins.</p>
+            </li>
+            <li class="card">
+              <span class="num">4</span>
+              <h3 data-i18n="w.4.h">Count</h3>
+              <p data-i18n="w.4">Five buckets, repeated commands and the longest idle gaps.</p>
+            </li>
+            <li class="card">
+              <span class="num">5</span>
+              <h3 data-i18n="w.5.h">Report</h3>
+              <p data-i18n="w.5">A table in your terminal, or JSON with <code>--json</code>.</p>
+            </li>
+          </ol>
+        </div>
+        <p class="prio">
+          <span data-i18n="w.prio">When spans overlap:</span>
+          <span class="chip"><span class="sw tool" aria-hidden="true"></span><span data-i18n="w.p1">tool run</span></span><span class="gt">›</span>
+          <span class="chip"><span class="sw model" aria-hidden="true"></span><span data-i18n="w.p2">model</span></span><span class="gt">›</span>
+          <span class="chip"><span class="sw appr" aria-hidden="true"></span><span data-i18n="w.p3">hand-approved</span></span><span class="gt">›</span>
+          <span class="chip"><span class="sw wait" aria-hidden="true"></span><span data-i18n="w.p4">waiting on you</span></span>
+        </p>
+      </section>
+
+      <section id="buckets">
+        <h2 data-i18n="b.h2">Where the time goes</h2>
+        <p class="sub" data-i18n="b.sub">
+          lull takes the session's wall-clock time and puts each stretch of it into one of five buckets.
+          Every second lands in exactly one bucket, so together they make up the whole session. The printed percentages are rounded,
+          so they can add up to 99 or 101.
+        </p>
+        <div class="grid five">
+          <div class="card">
+            <p class="label"><span class="sw model" aria-hidden="true"></span><code>mô hình</code></p>
+            <h3 data-i18n="b.1.h">Model</h3>
+            <p data-i18n="b.1">The model thinking and writing its reply.</p>
+          </div>
+          <div class="card">
+            <p class="label"><span class="sw tool" aria-hidden="true"></span><code>chạy tool</code></p>
+            <h3 data-i18n="b.2.h">Tool runs</h3>
+            <p data-i18n="b.2">Commands, file reads, edits and other tool calls while they run.</p>
+          </div>
+          <div class="card">
+            <p class="label"><span class="sw wait" aria-hidden="true"></span><code>chờ người</code></p>
+            <h3 data-i18n="b.3.h">Waiting on you</h3>
+            <p data-i18n="b.3">The agent has finished its turn and the next message is yours.</p>
+          </div>
+          <div class="card">
+            <p class="label"><span class="sw appr" aria-hidden="true"></span><code>duyệt tay</code></p>
+            <h3 data-i18n="b.4.h">Hand-approved calls</h3>
+            <p data-i18n="b.4">Calls that waited for you to approve them, together with their run time.</p>
+          </div>
+          <div class="card">
+            <p class="label"><span class="sw away" aria-hidden="true"></span><code>away (rời đi)</code></p>
+            <h3 data-i18n="b.5.h">Away</h3>
+            <p data-i18n="b.5">The part of an idle stretch beyond the away threshold, 15 minutes by default.</p>
+          </div>
+        </div>
+        <div class="card tl" role="group" aria-labelledby="tl-h">
+          <h3 id="tl-h" data-i18n="t.h">One timeline, five buckets</h3>
+          <p class="sub2" data-i18n="t.sub">A made-up 50-minute stretch of a session, to show the rules.</p>
+          <div class="tl-row">
+            <span class="rl" data-i18n="t.r1">What the transcript shows</span>
+            <div class="track" aria-hidden="true">
+              <span class="sp model" style="left: 0%; width: 8%"></span>
+              <span class="sp tool" style="left: 8%; width: 4%"></span>
+              <span class="sp model" style="left: 12%; width: 6%"></span>
+              <span class="sp gap" style="left: 18%; width: 6%"></span>
+              <span class="pm" style="left: 24%"></span>
+              <span class="sp model" style="left: 24%; width: 4%"></span>
+              <span class="sp appr" style="left: 28%; width: 2%"></span>
+              <span class="sp gap" style="left: 30%; width: 70%"></span>
+              <span class="pm" style="left: 99.4%"></span>
+            </div>
+          </div>
+          <div class="tl-row">
+            <span class="rl" data-i18n="t.r2">How lull counts it</span>
+            <div class="track" aria-hidden="true">
+              <span class="sp model" style="left: 0%; width: 8%"></span>
+              <span class="sp tool" style="left: 8%; width: 4%"></span>
+              <span class="sp model" style="left: 12%; width: 6%"></span>
+              <span class="sp wait" style="left: 18%; width: 6%"></span>
+              <span class="sp model" style="left: 24%; width: 4%"></span>
+              <span class="sp appr" style="left: 28%; width: 2%"></span>
+              <span class="sp wait" style="left: 30%; width: 30%"></span>
+              <span class="sp away" style="left: 60%; width: 40%"></span>
+            </div>
+          </div>
+          <div class="tl-row">
+            <span></span>
+            <div class="axis" aria-hidden="true">
+              <span style="left: 0%">0</span><span style="left: 20%">10</span><span style="left: 40%">20</span><span style="left: 60%">30</span><span style="left: 80%">40</span><span style="left: 100%" data-i18n="t.axis">50 min</span>
+            </div>
+          </div>
+          <ul class="tl-keys">
+            <li><span class="gk" aria-hidden="true"></span><span data-i18n="t.k1">A dashed box is a stretch with nothing running: the transcript has no span there.</span></li>
+            <li><span class="pmk" aria-hidden="true"></span><span data-i18n="t.k2">A black mark is a prompt you sent.</span></li>
+            <li><span class="sw wait" aria-hidden="true"></span><span data-i18n="t.k3">Minutes 9 to 12: the agent had finished and you replied at 12, so the gap is waiting on you.</span></li>
+            <li><span class="sw away" aria-hidden="true"></span><span data-i18n="t.k4">Minutes 15 to 50: idle for 35 minutes. The first 15 (the away threshold) count as waiting on you, the other 20 as away.</span></li>
+          </ul>
+        </div>
+        <p class="note" data-i18n="b.note">
+          Subagent work is reported separately and is not added to the main session's numbers.
+        </p>
+      </section>
+
+      <section id="limits">
+        <h2 data-i18n="m.h2">Honest about the limits</h2>
+        <p class="sub" data-i18n="m.sub">A transcript records some things and not others. Where it cannot tell, lull says so instead of guessing.</p>
+        <div class="grid">
+          <div class="card">
+            <h3 data-i18n="m.1.h">Approval wait cannot be split</h3>
+            <p data-i18n="m.1">
+              In a Claude Code transcript, the time a call waited for your approval and the time it then ran cannot be told apart. lull
+              gives the number of hand-approved calls and their combined time, labelled “chờ duyệt + chạy gộp” (wait and run combined).
+            </p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="m.2.h">Away has a threshold</h3>
+            <p data-i18n="m.2">
+              An idle stretch stays in its own bucket up to the away threshold (default 15 minutes). Only the part beyond it counts as
+              away, so a session left open overnight does not read as hours of work. Change it with <code>--away-threshold</code>.
+            </p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="m.3.h">Codex: not enough data</h3>
+            <p data-i18n="m.3">
+              When a Codex rollout has no timed items, lull prints “không đủ dữ liệu” (not enough data) rather than guessing the split.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="example">
+        <h2 data-i18n="e.h2">Example: a session left open overnight</h2>
+        <p class="sub" data-i18n="e.sub">
+          A Codex session that stayed open for almost nine hours. About two and a half hours of it were work and waiting; the rest was
+          the night.
+        </p>
+        <div class="example-grid">
+          <figure class="example">
+            <div class="term">
+              <div class="term-bar"><span></span><span></span><span></span><code>lull</code></div>
+              <pre><span class="p">$</span> lull --session &lt;path&gt;
+<span class="h">phiên 019fdc96  (codex)  tổng 8h57m27s</span>
+
+<span class="dim">nhóm           thời gian  tỷ lệ</span>
+mô hình        1h6m44s    12%
+chạy tool      32m0s      6%
+chờ người      51m51s     10%
+duyệt tay      0s         0%
+away (rời đi)  6h26m52s   72%
+
+<span class="h">quãng trống dài nhất:</span>
+  6h41m52s  away
+  5m50s  chờ-người</pre>
+            </div>
+            <figcaption data-i18n="e.cap">Real output; the session id is cut to 8 characters.</figcaption>
+          </figure>
+          <div class="card bar-card">
+            <h3 data-i18n="e.bar.h">The same session as one bar</h3>
+            <div
+              class="bar"
+              role="img"
+              aria-label="Stacked bar: model 12%, tool runs 6%, waiting on the person 10%, hand-approved calls 0%, away 72%."
+              data-i18n-aria="e.bar.aria"
+            >
+              <span class="seg model" title="mô hình · 1h6m44s · 12%"></span>
+              <span class="seg tool" title="chạy tool · 32m0s · 6%"></span>
+              <span class="seg wait" title="chờ người · 51m51s · 10%"></span>
+              <span class="seg away" title="away (rời đi) · 6h26m52s · 72%"></span>
+            </div>
+            <ul class="legend">
+              <li><span class="sw model" aria-hidden="true"></span><span class="name"><span data-i18n="e.l1">Model</span><code>mô hình</code></span><span class="t">1h6m44s</span><span class="pc">12%</span></li>
+              <li><span class="sw tool" aria-hidden="true"></span><span class="name"><span data-i18n="e.l2">Tool runs</span><code>chạy tool</code></span><span class="t">32m0s</span><span class="pc">6%</span></li>
+              <li><span class="sw wait" aria-hidden="true"></span><span class="name"><span data-i18n="e.l3">Waiting on you</span><code>chờ người</code></span><span class="t">51m51s</span><span class="pc">10%</span></li>
+              <li><span class="sw appr" aria-hidden="true"></span><span class="name"><span data-i18n="e.l4">Hand-approved</span><code>duyệt tay</code></span><span class="t">0s</span><span class="pc">0%</span></li>
+              <li><span class="sw away" aria-hidden="true"></span><span class="name"><span data-i18n="e.l5">Away</span><code>away</code></span><span class="t">6h26m52s</span><span class="pc">72%</span></li>
+            </ul>
+            <p class="math" data-i18n="e.math">
+              The longest gap was 6h41m52s. Take away the 15-minute threshold and 6h26m52s is left: exactly the away figure. The night
+              shows up as away, not as hours of work.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="loops">
+        <h2 data-i18n="g.h2">Loops and gaps</h2>
+        <p class="sub" data-i18n="g.sub">Two lists under the buckets point at where a session stalled.</p>
+        <div class="two">
+          <div class="card">
+            <h3 data-i18n="g.1.h">Repeated commands</h3>
+            <p data-i18n="g.1">
+              Shell commands (Bash and PowerShell) are grouped by their text and MCP calls by their name, then counted. A denied call
+              still counts as an attempt. The last line gives how many calls were denied, and how many of those were retried: the same
+              command came back within the next 3 tool calls.
+            </p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="g.2.h">Longest idle gaps</h3>
+            <p data-i18n="g.2">The longest stretches with no activity, each with a reason:</p>
+            <ul>
+              <li data-i18n="g.2.1"><code>chờ-người</code>: the agent was waiting for you.</li>
+              <li data-i18n="g.2.2"><code>agent tự chạy</code>: the agent was working on its own.</li>
+              <li data-i18n="g.2.3"><code>away</code>: the gap ran past the away threshold.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="install">
+        <h2 data-i18n="i.h2">Install</h2>
+        <p class="sub" data-i18n="i.sub">
+          lull is a single binary with no runtime to install. Releases ship binaries only; the source is not published.
+        </p>
+        <p class="pending" id="download-pending" data-i18n="i.pending">
+          <b>First release coming soon.</b> The buttons below will lead to the downloads once it is out.
+        </p>
+        <div class="cta">
+          <a class="btn primary dl" href="#download-pending">Windows</a>
+          <a class="btn primary dl" href="#download-pending">macOS</a>
+          <a class="btn primary dl" href="#download-pending">Linux</a>
+        </div>
+        <pre class="usage">lull
+lull --session &lt;path&gt;
+lull --away-threshold 10m
+lull --json</pre>
+        <dl class="flags">
+          <div>
+            <dt><code>lull</code></dt>
+            <dd data-i18n="i.f1">The newest Claude Code main session.</dd>
+          </div>
+          <div>
+            <dt><code>--session &lt;path&gt;</code></dt>
+            <dd data-i18n="i.f2">
+              A specific transcript. Claude Code keeps them in <code>~/.claude/projects/&lt;project&gt;/&lt;session&gt;.jsonl</code>,
+              Codex in <code>~/.codex/sessions/**/*.jsonl.zst</code> (zstd).
+            </dd>
+          </div>
+          <div>
+            <dt><code>--away-threshold 10m</code></dt>
+            <dd data-i18n="i.f3">Idle time beyond this counts as away. The default is 15m.</dd>
+          </div>
+          <div>
+            <dt><code>--json</code></dt>
+            <dd data-i18n="i.f4">Machine-readable output.</dd>
+          </div>
+        </dl>
+        <p class="note" data-i18n="i.note">
+          lull reads the transcript from your disk and prints to your terminal. It makes no network call, uploads nothing and has no
+          telemetry. Its output labels are in Vietnamese.
+        </p>
+      </section>
+
+      <footer>
+        lull · <a href="https://vannt-dev.github.io/">vannt-dev.github.io</a> ·
+        <span data-i18n="foot.binary">Binary releases only.</span>
+        <span data-i18n="foot.fonts">This page loads nothing from other sites. Fonts under the SIL OFL:</span>
+        <a href="fonts/OFL-BeVietnamPro.txt">Be Vietnam Pro</a>, <a href="fonts/OFL-JetBrainsMono.txt">JetBrains Mono</a>.
+      </footer>
+    </div>
+
+    <script>
+      // While this starts with '#', the download buttons point at the "coming soon" note and the note
+      // stays visible. Set it to the release page and both switch over.
+      var RELEASE_URL = 'https://github.com/vannt-dev/lull-releases/releases/latest';
+
+      var I18N = {
+        vi: {
+          'doc.title': 'lull: thời gian của một phiên agent đã đi đâu',
+          'doc.desc':
+            'lull đọc bản ghi phiên Claude Code hoặc Codex trên máy bạn và cho biết thời gian thực của phiên đã đi đâu: mô hình, chạy tool, chờ người, duyệt tay và lúc rời đi. Mọi thứ chạy trên máy, không gửi gì đi đâu.',
+          'nav.how': 'Cách hoạt động',
+          'w.h2': 'Cách hoạt động',
+          'w.sub': 'lull đọc một bản ghi phiên, dựng thành một dòng thời gian duy nhất rồi đếm trên dòng thời gian đó. Mọi bước đều chạy trên máy bạn.',
+          'w.tag': 'Máy của bạn: không gì rời khỏi máy',
+          'w.1.h': 'Bản ghi phiên',
+          'w.1': 'File phiên mà agent đã tự ghi: Claude Code <code>.jsonl</code> hoặc Codex <code>.jsonl.zst</code>.',
+          'w.2.h': 'Đọc',
+          'w.2': 'Câu trả lời của mô hình, lệnh gọi tool, prompt và lệnh bị từ chối thành các đoạn có mốc thời gian. Phần việc của subagent để riêng.',
+          'w.3.h': 'Một dòng thời gian',
+          'w.3': 'Mỗi giây của phiên chính nhận đúng một nhãn. Chỗ các đoạn chồng nhau, loại mạnh hơn thắng.',
+          'w.4.h': 'Đếm',
+          'w.4': 'Năm nhóm thời gian, lệnh lặp và các quãng trống dài nhất.',
+          'w.5.h': 'Báo cáo',
+          'w.5': 'Một bảng trong terminal, hoặc JSON với <code>--json</code>.',
+          'w.prio': 'Khi các đoạn chồng nhau:',
+          'w.p1': 'chạy tool',
+          'w.p2': 'mô hình',
+          'w.p3': 'duyệt tay',
+          'w.p4': 'chờ người',
+          't.h': 'Một dòng thời gian, năm nhóm',
+          't.sub': 'Một đoạn phiên 50 phút dựng minh họa, để thấy các quy tắc.',
+          't.r1': 'Bản ghi cho thấy',
+          't.r2': 'lull tính như sau',
+          't.axis': '50 phút',
+          't.k1': 'Ô viền đứt là quãng không có gì chạy: bản ghi không có đoạn nào ở đó.',
+          't.k2': 'Vạch đen là lúc bạn gửi prompt.',
+          't.k3': 'Phút 9 đến 12: agent đã xong và bạn trả lời lúc phút 12, nên quãng đó là chờ người.',
+          't.k4': 'Phút 15 đến 50: trống 35 phút. 15 phút đầu (ngưỡng away) tính là chờ người, 20 phút còn lại là away.',
+          'nav.buckets': 'Thời gian đi đâu',
+          'nav.limits': 'Giới hạn',
+          'nav.example': 'Ví dụ',
+          'nav.install': 'Cài đặt',
+          'hero.eyebrow': 'Báo cáo thời gian phiên agent',
+          'hero.h1': 'Xem thời gian của một phiên agent <span class="grad">đã đi đâu</span>.',
+          'hero.lead':
+            'lull đọc bản ghi phiên Claude Code hoặc Codex trên máy bạn và chia thời gian thực của phiên thành: mô hình làm việc, chạy tool, chờ bạn, các lệnh duyệt tay và lúc rời đi. Nó cũng liệt kê các lệnh lặp lại và những quãng trống dài nhất.',
+          'cta.install': 'Tải về',
+          'cta.example': 'Xem ví dụ',
+          'hero.t1': 'Chạy trên máy, không gọi mạng',
+          'hero.t2': 'Claude Code và Codex',
+          'hero.t3': 'Một tệp chạy cho Windows, macOS, Linux',
+          'hero.cap':
+            'Kết quả thật của một phiên Claude Code dài gần một giờ. Mã phiên được cắt còn 8 ký tự và lệnh dài được rút gọn.',
+          'b.h2': 'Thời gian đi đâu',
+          'b.sub':
+            'lull lấy thời gian thực của phiên và xếp từng quãng vào một trong năm nhóm. Mỗi giây chỉ thuộc đúng một nhóm, nên năm nhóm cộng lại là cả phiên. Tỷ lệ in ra đã được làm tròn, nên tổng có thể là 99 hoặc 101.',
+          'b.1.h': 'Mô hình',
+          'b.1': 'Mô hình suy nghĩ và viết câu trả lời.',
+          'b.2.h': 'Chạy tool',
+          'b.2': 'Lệnh, đọc tệp, sửa tệp và các lệnh gọi tool khác trong lúc chạy.',
+          'b.3.h': 'Chờ người',
+          'b.3': 'Agent đã xong lượt của mình và đến lượt bạn nhắn.',
+          'b.4.h': 'Duyệt tay',
+          'b.4': 'Các lệnh phải chờ bạn duyệt, tính chung với thời gian chạy của chúng.',
+          'b.5.h': 'Rời đi',
+          'b.5': 'Phần của một quãng nghỉ vượt quá ngưỡng away, mặc định 15 phút.',
+          'b.note': 'Phần việc của subagent được báo riêng, không cộng vào số liệu của phiên chính.',
+          'm.h2': 'Nói rõ giới hạn',
+          'm.sub': 'Bản ghi có ghi lại thứ này mà không ghi thứ kia. Chỗ nào không phân biệt được, lull nói thẳng thay vì đoán.',
+          'm.1.h': 'Không tách được thời gian chờ duyệt',
+          'm.1':
+            'Trong bản ghi Claude Code, thời gian một lệnh chờ bạn duyệt và thời gian nó chạy sau đó không tách ra được. lull đưa ra số lệnh duyệt tay và tổng thời gian của chúng, ghi rõ là “chờ duyệt + chạy gộp”.',
+          'm.2.h': 'Rời đi có ngưỡng',
+          'm.2':
+            'Một quãng nghỉ được giữ ở nhóm của nó cho đến ngưỡng away (mặc định 15 phút). Chỉ phần vượt ngưỡng mới tính là rời đi, nên một phiên để mở qua đêm không thành hàng giờ làm việc. Đổi ngưỡng bằng <code>--away-threshold</code>.',
+          'm.3.h': 'Codex: không đủ dữ liệu',
+          'm.3': 'Khi một rollout Codex không có mục nào có thời gian, lull in “không đủ dữ liệu” thay vì đoán cách chia.',
+          'e.h2': 'Ví dụ: một phiên để mở qua đêm',
+          'e.sub':
+            'Một phiên Codex mở gần chín giờ. Khoảng hai tiếng rưỡi trong đó là làm việc và chờ; phần còn lại là ban đêm.',
+          'e.cap': 'Kết quả thật; mã phiên được cắt còn 8 ký tự.',
+          'e.bar.h': 'Cùng phiên đó trên một thanh',
+          'e.bar.aria': 'Thanh xếp chồng: mô hình 12%, chạy tool 6%, chờ người 10%, duyệt tay 0%, rời đi 72%.',
+          'e.l1': 'Mô hình',
+          'e.l2': 'Chạy tool',
+          'e.l3': 'Chờ người',
+          'e.l4': 'Duyệt tay',
+          'e.l5': 'Rời đi',
+          'e.math':
+            'Quãng trống dài nhất là 6h41m52s. Trừ đi ngưỡng 15 phút còn 6h26m52s, đúng bằng số giờ rời đi. Cả đêm hiện ra là rời đi, không phải hàng giờ làm việc.',
+          'g.h2': 'Lệnh lặp và quãng trống',
+          'g.sub': 'Hai danh sách dưới bảng nhóm cho thấy phiên bị chững ở đâu.',
+          'g.1.h': 'Lệnh lặp lại',
+          'g.1':
+            'Lệnh shell (Bash và PowerShell) được gom theo nội dung lệnh, lệnh MCP theo tên, rồi đếm. Một lệnh bị từ chối vẫn tính là một lần thử. Dòng cuối cho biết bao nhiêu lệnh bị từ chối và bao nhiêu trong số đó được thử lại: cùng lệnh đó quay lại trong 3 lệnh gọi tool kế tiếp.',
+          'g.2.h': 'Quãng trống dài nhất',
+          'g.2': 'Những quãng dài nhất không có hoạt động, mỗi quãng kèm lý do:',
+          'g.2.1': '<code>chờ-người</code>: agent đang chờ bạn.',
+          'g.2.2': '<code>agent tự chạy</code>: agent đang tự làm việc.',
+          'g.2.3': '<code>away</code>: quãng trống vượt quá ngưỡng away.',
+          'i.h2': 'Cài đặt',
+          'i.sub': 'lull là một tệp chạy duy nhất, không cần cài thêm môi trường nào. Bản phát hành chỉ có tệp chạy; mã nguồn không công bố.',
+          'i.pending': '<b>Bản phát hành đầu tiên sắp có.</b> Các nút bên dưới sẽ dẫn tới trang tải khi bản đó ra mắt.',
+          'i.f1': 'Phiên chính mới nhất của Claude Code.',
+          'i.f2':
+            'Một bản ghi cụ thể. Claude Code lưu ở <code>~/.claude/projects/&lt;project&gt;/&lt;session&gt;.jsonl</code>, Codex ở <code>~/.codex/sessions/**/*.jsonl.zst</code> (zstd).',
+          'i.f3': 'Thời gian nghỉ vượt quá mức này tính là rời đi. Mặc định là 15m.',
+          'i.f4': 'Kết quả dạng máy đọc được.',
+          'i.note':
+            'lull đọc bản ghi trên ổ đĩa của bạn và in ra terminal. Nó không gọi mạng, không tải gì lên và không có telemetry. Nhãn trong kết quả là tiếng Việt.',
+          'foot.binary': 'Chỉ phát hành tệp chạy.',
+          'foot.fonts': 'Trang này không tải gì từ trang web khác. Phông chữ theo giấy phép SIL OFL:',
+        },
+      };
+
+      // The release wiring sits outside every data-i18n element, so switching language never undoes it.
+      (function () {
+        var pending = RELEASE_URL.charAt(0) === '#';
+        document.querySelectorAll('a.dl').forEach(function (a) {
+          a.setAttribute('href', RELEASE_URL);
+        });
+        document.getElementById('download-pending').hidden = !pending;
+      })();
+
+      var sel = document.getElementById('lang');
+      var desc = document.querySelector('meta[name="description"]');
+      var EN = { 'doc.title': document.title, 'doc.desc': desc.getAttribute('content') };
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        EN[el.getAttribute('data-i18n')] = el.innerHTML;
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+        EN[el.getAttribute('data-i18n-aria')] = el.getAttribute('aria-label');
+      });
+      function apply(lang) {
+        var dict = I18N[lang] || EN;
+        function t(k) {
+          return dict[k] !== undefined ? dict[k] : EN[k];
+        }
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          el.innerHTML = t(el.getAttribute('data-i18n'));
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+          el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+        });
+        document.title = t('doc.title');
+        desc.setAttribute('content', t('doc.desc'));
+        document.documentElement.lang = lang;
+        sel.value = lang;
+        try {
+          localStorage.setItem('lang', lang);
+        } catch (e) {}
+      }
+      var saved = null;
+      try {
+        saved = localStorage.getItem('lang');
+      } catch (e) {}
+      if (saved !== 'en' && saved !== 'vi') saved = null;
+      var initial = saved || (navigator.language && navigator.language.toLowerCase().indexOf('vi') === 0 ? 'vi' : 'en');
+      if (initial !== 'en') apply(initial);
+      sel.addEventListener('change', function () {
+        apply(sel.value);
+      });
+    </script>
+  </body>
+</html>
