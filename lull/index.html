@@ -238,6 +238,47 @@
       .legend .t, .legend .pc { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
       .legend .pc { min-width: 3.2em; color: var(--fg); font-weight: 600; }
       .math { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+      /* diagram 1: how lull works, a flow inside "your machine" */
+      .machine { border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 18px; padding: 34px 18px 18px; position: relative; background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+      .machine-tag { position: absolute; top: -12px; left: 18px; background: var(--bg); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; color: var(--accent); font-weight: 600; }
+      .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 30px; }
+      .flow .card { position: relative; padding: 16px; }
+      .flow .card h3 { font-size: 16px; margin: 0 0 6px; }
+      .flow .card p { font-size: 14px; }
+      .flow code { white-space: nowrap; }
+      .flow .num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: 12.5px; font-weight: 700; margin-bottom: 10px; }
+      .flow .card:not(:last-child)::after { content: "→"; position: absolute; right: -24px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 700; font-size: 18px; }
+      @media (max-width: 980px) {
+        .flow { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+        .flow .card:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -24px; transform: translateX(-50%); }
+      }
+      .prio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 20px 0 0; font-size: 14px; color: var(--muted); }
+      .prio .chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+      .prio .gt { color: var(--muted); }
+      /* diagram 2: one timeline, five buckets */
+      .tl { margin: 26px 0 0; padding: 20px; }
+      .tl h3 { margin: 0 0 4px; }
+      .tl .sub2 { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; }
+      .tl-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 14px; align-items: center; margin: 0 0 12px; }
+      .tl-row .rl { font-size: 13.5px; color: var(--muted); }
+      @media (max-width: 640px) { .tl-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+      .track { position: relative; height: 30px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+      .track .sp { position: absolute; top: 0; bottom: 0; }
+      .track .sp.model { background: var(--b-model); }
+      .track .sp.tool { background: var(--b-tool); }
+      .track .sp.wait { background: var(--b-wait); }
+      .track .sp.appr { background: var(--b-appr); }
+      .track .sp.away { background: repeating-linear-gradient(135deg, var(--b-away) 0 3px, color-mix(in srgb, var(--b-away) 55%, var(--card)) 3px 6px); }
+      .track .sp.gap { border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 4px; background: transparent; }
+      .track .pm { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--fg); z-index: 1; }
+      .axis { position: relative; height: 18px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+      .axis span:first-child { transform: none; }
+      .axis span:last-child { transform: translateX(-100%); }
+      .tl-keys { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; font-size: 14.5px; color: var(--muted); }
+      .tl-keys li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+      .tl-keys .pmk { width: 3px; height: 12px; background: var(--fg); justify-self: center; }
+      .tl-keys .gk { width: 12px; height: 12px; border: 1.5px dashed var(--muted); border-radius: 3px; }
       /* install */
       .pending {
         margin: 0 0 18px; padding: 10px 14px; max-width: 760px;
@@ -267,6 +308,7 @@
           lull
         </a>
         <div class="navlinks">
+          <a class="sec" href="#how" data-i18n="nav.how">How it works</a>
           <a class="sec" href="#buckets" data-i18n="nav.buckets">Where the time goes</a>
           <a class="sec" href="#limits" data-i18n="nav.limits">Limits</a>
           <a class="sec" href="#example" data-i18n="nav.example">Example</a>
@@ -331,6 +373,50 @@ lệnh bị từ chối: 1 (thử lại 0)</pre>
         </figure>
       </header>
 
+      <section id="how">
+        <h2 data-i18n="w.h2">How it works</h2>
+        <p class="sub" data-i18n="w.sub">
+          lull reads one transcript, turns it into a single timeline and counts that timeline. Every step runs on your machine.
+        </p>
+        <div class="machine">
+          <span class="machine-tag" data-i18n="w.tag">Your machine: nothing leaves it</span>
+          <ol class="flow">
+            <li class="card">
+              <span class="num">1</span>
+              <h3 data-i18n="w.1.h">Transcript</h3>
+              <p data-i18n="w.1">The session file the agent already wrote: Claude Code <code>.jsonl</code> or Codex <code>.jsonl.zst</code>.</p>
+            </li>
+            <li class="card">
+              <span class="num">2</span>
+              <h3 data-i18n="w.2.h">Read</h3>
+              <p data-i18n="w.2">Model replies, tool calls, prompts and denials become timed spans. Subagent work is set aside.</p>
+            </li>
+            <li class="card">
+              <span class="num">3</span>
+              <h3 data-i18n="w.3.h">One timeline</h3>
+              <p data-i18n="w.3">Each second of the main session gets one label. Where spans overlap, the stronger kind wins.</p>
+            </li>
+            <li class="card">
+              <span class="num">4</span>
+              <h3 data-i18n="w.4.h">Count</h3>
+              <p data-i18n="w.4">Five buckets, repeated commands and the longest idle gaps.</p>
+            </li>
+            <li class="card">
+              <span class="num">5</span>
+              <h3 data-i18n="w.5.h">Report</h3>
+              <p data-i18n="w.5">A table in your terminal, or JSON with <code>--json</code>.</p>
+            </li>
+          </ol>
+        </div>
+        <p class="prio">
+          <span data-i18n="w.prio">When spans overlap:</span>
+          <span class="chip"><span class="sw tool" aria-hidden="true"></span><span data-i18n="w.p1">tool run</span></span><span class="gt">›</span>
+          <span class="chip"><span class="sw model" aria-hidden="true"></span><span data-i18n="w.p2">model</span></span><span class="gt">›</span>
+          <span class="chip"><span class="sw appr" aria-hidden="true"></span><span data-i18n="w.p3">hand-approved</span></span><span class="gt">›</span>
+          <span class="chip"><span class="sw wait" aria-hidden="true"></span><span data-i18n="w.p4">waiting on you</span></span>
+        </p>
+      </section>
+
       <section id="buckets">
         <h2 data-i18n="b.h2">Where the time goes</h2>
         <p class="sub" data-i18n="b.sub">
@@ -364,6 +450,49 @@ lệnh bị từ chối: 1 (thử lại 0)</pre>
             <h3 data-i18n="b.5.h">Away</h3>
             <p data-i18n="b.5">The part of an idle stretch beyond the away threshold, 15 minutes by default.</p>
           </div>
+        </div>
+        <div class="card tl" role="group" aria-labelledby="tl-h">
+          <h3 id="tl-h" data-i18n="t.h">One timeline, five buckets</h3>
+          <p class="sub2" data-i18n="t.sub">A made-up 50-minute stretch of a session, to show the rules.</p>
+          <div class="tl-row">
+            <span class="rl" data-i18n="t.r1">What the transcript shows</span>
+            <div class="track" aria-hidden="true">
+              <span class="sp model" style="left: 0%; width: 8%"></span>
+              <span class="sp tool" style="left: 8%; width: 4%"></span>
+              <span class="sp model" style="left: 12%; width: 6%"></span>
+              <span class="sp gap" style="left: 18%; width: 6%"></span>
+              <span class="pm" style="left: 24%"></span>
+              <span class="sp model" style="left: 24%; width: 4%"></span>
+              <span class="sp appr" style="left: 28%; width: 2%"></span>
+              <span class="sp gap" style="left: 30%; width: 70%"></span>
+              <span class="pm" style="left: 99.4%"></span>
+            </div>
+          </div>
+          <div class="tl-row">
+            <span class="rl" data-i18n="t.r2">How lull counts it</span>
+            <div class="track" aria-hidden="true">
+              <span class="sp model" style="left: 0%; width: 8%"></span>
+              <span class="sp tool" style="left: 8%; width: 4%"></span>
+              <span class="sp model" style="left: 12%; width: 6%"></span>
+              <span class="sp wait" style="left: 18%; width: 6%"></span>
+              <span class="sp model" style="left: 24%; width: 4%"></span>
+              <span class="sp appr" style="left: 28%; width: 2%"></span>
+              <span class="sp wait" style="left: 30%; width: 30%"></span>
+              <span class="sp away" style="left: 60%; width: 40%"></span>
+            </div>
+          </div>
+          <div class="tl-row">
+            <span></span>
+            <div class="axis" aria-hidden="true">
+              <span style="left: 0%">0</span><span style="left: 20%">10</span><span style="left: 40%">20</span><span style="left: 60%">30</span><span style="left: 80%">40</span><span style="left: 100%" data-i18n="t.axis">50 min</span>
+            </div>
+          </div>
+          <ul class="tl-keys">
+            <li><span class="gk" aria-hidden="true"></span><span data-i18n="t.k1">A dashed box is a stretch with nothing running: the transcript has no span there.</span></li>
+            <li><span class="pmk" aria-hidden="true"></span><span data-i18n="t.k2">A black mark is a prompt you sent.</span></li>
+            <li><span class="sw wait" aria-hidden="true"></span><span data-i18n="t.k3">Minutes 9 to 12: the agent had finished and you replied at 12, so the gap is waiting on you.</span></li>
+            <li><span class="sw away" aria-hidden="true"></span><span data-i18n="t.k4">Minutes 15 to 50: idle for 35 minutes. The first 15 (the away threshold) count as waiting on you, the other 20 as away.</span></li>
+          </ul>
         </div>
         <p class="note" data-i18n="b.note">
           Subagent work is reported separately and is not added to the main session's numbers.
@@ -538,6 +667,34 @@ lull --json</pre>
           'doc.title': 'lull: thời gian của một phiên agent đã đi đâu',
           'doc.desc':
             'lull đọc bản ghi phiên Claude Code hoặc Codex trên máy bạn và cho biết thời gian thực của phiên đã đi đâu: mô hình, chạy tool, chờ người, duyệt tay và lúc rời đi. Mọi thứ chạy trên máy, không gửi gì đi đâu.',
+          'nav.how': 'Cách hoạt động',
+          'w.h2': 'Cách hoạt động',
+          'w.sub': 'lull đọc một bản ghi phiên, dựng thành một dòng thời gian duy nhất rồi đếm trên dòng thời gian đó. Mọi bước đều chạy trên máy bạn.',
+          'w.tag': 'Máy của bạn: không gì rời khỏi máy',
+          'w.1.h': 'Bản ghi phiên',
+          'w.1': 'File phiên mà agent đã tự ghi: Claude Code <code>.jsonl</code> hoặc Codex <code>.jsonl.zst</code>.',
+          'w.2.h': 'Đọc',
+          'w.2': 'Câu trả lời của mô hình, lệnh gọi tool, prompt và lệnh bị từ chối thành các đoạn có mốc thời gian. Phần việc của subagent để riêng.',
+          'w.3.h': 'Một dòng thời gian',
+          'w.3': 'Mỗi giây của phiên chính nhận đúng một nhãn. Chỗ các đoạn chồng nhau, loại mạnh hơn thắng.',
+          'w.4.h': 'Đếm',
+          'w.4': 'Năm nhóm thời gian, lệnh lặp và các quãng trống dài nhất.',
+          'w.5.h': 'Báo cáo',
+          'w.5': 'Một bảng trong terminal, hoặc JSON với <code>--json</code>.',
+          'w.prio': 'Khi các đoạn chồng nhau:',
+          'w.p1': 'chạy tool',
+          'w.p2': 'mô hình',
+          'w.p3': 'duyệt tay',
+          'w.p4': 'chờ người',
+          't.h': 'Một dòng thời gian, năm nhóm',
+          't.sub': 'Một đoạn phiên 50 phút dựng minh họa, để thấy các quy tắc.',
+          't.r1': 'Bản ghi cho thấy',
+          't.r2': 'lull tính như sau',
+          't.axis': '50 phút',
+          't.k1': 'Ô viền đứt là quãng không có gì chạy: bản ghi không có đoạn nào ở đó.',
+          't.k2': 'Vạch đen là lúc bạn gửi prompt.',
+          't.k3': 'Phút 9 đến 12: agent đã xong và bạn trả lời lúc phút 12, nên quãng đó là chờ người.',
+          't.k4': 'Phút 15 đến 50: trống 35 phút. 15 phút đầu (ngưỡng away) tính là chờ người, 20 phút còn lại là away.',
           'nav.buckets': 'Thời gian đi đâu',
           'nav.limits': 'Giới hạn',
           'nav.example': 'Ví dụ',
